@@ -44,5 +44,5 @@ During the development of this project, several architectural and integration hu
 
 ### 1. Clone the repository
 ```bash
-git clone [https://github.com/YOUR_USERNAME/chevron-shop.git](https://github.com/YOUR_USERNAME/chevron-shop.git)
-cd chevron-shop
+git clone [https://github.com/YOUR_USERNAME/chevron-shop.git](https://github.com/itz-marqz/chevron.git)
+cd chevron
