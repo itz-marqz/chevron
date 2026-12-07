@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="uk" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chevronukrainianstore — вишиті шеврони та патчі на замовлення в Україні</title>
+<meta name="description" content="Вишиті шеврони та патчі будь-якої складності на замовлення. Власне виробництво, від 1 шт, відправка по всій Україні.">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('theme')||'dark'}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
+</head>
+<body>
+<header class="site">
+  <div class="wrap bar">
+    <a class="logo" href="#top">Chevronukrainianstore<small>виробництво в Україні</small></a>
+    <nav aria-label="Основна навігація">
+      <a href="#catalog">Каталог</a><a href="#about">Про нас</a><a href="#custom">Унікальне замовлення</a><a href="#faq">FAQ</a><a href="#contacts">Контакти</a>
+    </nav>
+    <div class="actions">
+      <button id="theme" class="icon-btn" type="button" aria-label="Перемкнути тему"><span class="moon">☾</span><span class="sun">☀</span></button>
+      <button id="cart-open" class="icon-btn" type="button" aria-label="Відкрити кошик">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg>
+        <span id="cart-count" class="badge" aria-live="polite">0</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main>
+<section id="top" class="wrap">
+  <div class="patch hero">
+    <h1>Вишиті шеврони та патчі <mark><span class="nb">будь-якої</span> складності</mark> на замовлення</h1>
+    <p>Власне виробництво в Україні. Виготовлення від 1 шт. Готові моделі — за 1–3 дні, унікальні — до 7 днів.</p>
+    <div class="cta">
+      <a class="btn" href="#catalog">Обрати готову модель</a>
+      <a class="btn ghost" href="#custom">Замовити свій дизайн</a>
+    </div>
+  </div>
+</section>
+
+<div class="ticker" aria-label="Наші переваги">
+  <div class="track"><div class="grp"><span>🔥 ВЛАСНЕ ВИРОБНИЦТВО</span><span>⚡ ВІДПРАВКА ЗА 1-3 ДНІ</span><span>🛡️ ПРЕМІУМ ЯКІСТЬ</span><span>📦 БЕЗКОШТОВНА ДОСТАВКА ВІД 2000 ГРН</span></div></div>
+</div>
+
+<section id="about" class="wrap">
+  <h2>Про нас</h2>
+  <p class="lead">Власне виробництво в Україні: до 120 шевронів на день. Від одного шеврона для себе до великих партій для підрозділу чи клубу.</p>
+  <ul class="chips"><li>Приватні клієнти</li><li>Спортивні команди</li><li>Бригади</li><li>Організації</li></ul>
+</section>
+
+<section id="catalog" class="wrap">
+  <h2>Каталог готових шевронів</h2>
+  <div id="toolbar" class="toolbar" hidden>
+    <input id="search" type="search" placeholder="Пошук за назвою…" aria-label="Пошук за назвою" autocomplete="off">
+    <div id="chips" class="filters" role="group" aria-label="Категорії"></div>
+  </div>
+  <p id="found" class="muted" aria-live="polite" hidden></p>
+  <div id="grid" class="grid"><p class="muted">Завантажуємо каталог…</p></div>
+  <div class="cat-actions">
+    <button id="more" class="btn ghost" type="button" hidden>Завантажити ще</button>
+    <button id="toggle-catalog" class="btn" type="button" hidden>Дивитися весь каталог</button>
+  </div>
+</section>
+
+<section id="prices" class="wrap">
+  <div class="sec-head"><h2>Оптові ціни</h2><span class="sticker">Опт від 5 шт — знижка до 58%</span></div>
+  <p class="lead">Чим більше шевронів у кошику, тим нижча ціна. Вона діє на всі шеврони в замовленні, а не лише на ті, що понад поріг.</p>
+  <div id="tiers" class="tiers"></div>
+</section>
+
+<section id="custom" class="wrap">
+  <div class="sec-head"><h2>Створимо шеврон за вашою ідеєю</h2><span class="sticker">Втілимо <span class="nb">будь-яку</span> ідею!</span></div>
+  <ol class="steps">
+    <li><b>Ідея</b>Розкажіть, що потрібно, або додайте ескіз.</li>
+    <li><b>Макет від дизайнера</b>Ми готуємо макет за вашим описом.</li>
+    <li><b>Узгодження</b>Ви затверджуєте макет або вносите правки.</li>
+    <li><b>Виготовлення</b>Вишиваємо й відправляємо до 7 днів.</li>
+  </ol>
+  <form id="custom-form" class="form patch-soft" novalidate>
+    <label>Ім'я<input name="name" required autocomplete="name"></label>
+    <label>Телефон<input name="phone" type="tel" required autocomplete="tel" placeholder="+380…" pattern="[+0-9\s()\-]{10,}"></label>
+    <label class="full">Опис ідеї<textarea name="idea" rows="4" required></textarea></label>
+    <label class="full">Ескіз або фото<input name="file" type="file" accept="image/*,.pdf"></label>
+    <button class="btn" type="submit">Надіслати заявку</button>
+    <a class="btn ghost" href="https://t.me/+uJKhXNMizmQwNGRi" target="_blank" rel="noopener">Або напишіть нам у Telegram</a>
+    <a class="btn ghost" href="https://www.instagram.com/chevronukrainianstore2" target="_blank" rel="noopener">Або напишіть нам в Instagram</a>
+    <p class="msg full" role="status"></p>
+  </form>
+</section>
+
+<section id="faq" class="wrap">
+  <h2>Часті запитання</h2>
+  <div class="faq">
+    <details><summary>Яке кріплення на шевронах?</summary><p>Усі шеврони виготовляємо на липучці — їх легко кріпити й знімати.</p></details>
+    <details><summary>Яке мінімальне замовлення?</summary><p>Від 1 шт. Ціна за штуку знижується зі збільшенням кількості.</p></details>
+    <details><summary>Які терміни виготовлення?</summary><p>Готові моделі — 1–3 дні, унікальні за вашим дизайном — до 7 днів.</p></details>
+    <details><summary>Чи робите макет за моєю ідеєю?</summary><p>Так. Дизайнер підготує макет, і ми виготовимо шеврон лише після вашого узгодження.</p></details>
+    <details><summary>Чи беретесь за великі партії?</summary><p>Так, наша потужність — до 120 шт на день. Від 500 шт ціна від 50 грн за штуку.</p></details>
+    <details><summary>Як рахується оптова ціна?</summary><p>За загальною кількістю шевронів у кошику. Знижка діє на всі шеврони в замовленні.</p></details>
+  </div>
+</section>
+</main>
+
+<footer id="contacts" class="site">
+  <div class="wrap foot">
+    <div><b>Chevronukrainianstore</b><br>Відправляємо по всій Україні</div>
+    <div class="links">
+      <a href="https://t.me/+uJKhXNMizmQwNGRi" target="_blank" rel="noopener">Telegram</a>
+      <a href="https://www.instagram.com/chevronukrainianstore2" target="_blank" rel="noopener">Instagram</a>
+    </div>
+  </div>
+</footer>
+
+<dialog id="cart" aria-labelledby="cart-title">
+  <div class="dlg-head"><h2 id="cart-title">Кошик</h2><button id="cart-close" class="icon-btn" type="button" aria-label="Закрити кошик">✕</button></div>
+  <div id="cart-items"></div>
+  <p id="cart-sum" class="sum"></p>
+  <form id="order-form" class="form" novalidate>
+    <label class="full">ПІБ<input name="fullname" required autocomplete="name"></label>
+    <label>Телефон<input name="phone" type="tel" required autocomplete="tel" placeholder="+380…" pattern="[+0-9\s()\-]{10,}"></label>
+    <label>Служба доставки<select name="carrier" required><option>Нова Пошта</option><option>Укрпошта</option></select></label>
+    <label>Місто<input name="city" required autocomplete="address-level2"></label>
+    <label>№ відділення<input name="branch" required inputmode="numeric"></label>
+    <button class="btn full" type="submit">Оформити замовлення</button>
+    <p class="msg full" role="status"></p>
+  </form>
+</dialog>
+</body>
+</html>

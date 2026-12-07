@@ -1,0 +1,22 @@
+[
+  {"id": "1", "name": "Шеврон «Тризуб»", "image": "static/img/trident.jpg", "price": 120},
+  {"id": "2", "name": "Шеврон «Прапор України»", "image": "static/img/flag.jpg", "price": 120},
+  {"id": "3", "name": "Шеврон «Група крові»", "image": "static/img/blood-type.jpg", "price": 120},
+  {"id": "4", "name": "Шеврон «Тризуб»", "image": "static/img/trident.jpg", "price": 120},
+  {"id": "5", "name": "Шеврон «Прапор України»", "image": "static/img/flag.jpg", "price": 120},
+  {"id": "6", "name": "Шеврон «Група крові»", "image": "static/img/blood-type.jpg", "price": 120},
+  {"id": "7", "name": "Шеврон «Прапор України»", "image": "static/img/flag.jpg", "price": 120},
+  {"id": "8", "name": "Шеврон «Група крові»", "image": "static/img/blood-type.jpg", "price": 120},
+  {"id": "9", "name": "Шеврон «Тризуб»", "image": "static/img/trident.jpg", "price": 120},
+  {"id": "10", "name": "Шеврон «Прапор України»", "image": "static/img/flag.jpg", "price": 120},
+  {"id": "11", "name": "Шеврон «Група крові»", "image": "static/img/blood-type.jpg", "price": 120},
+  {"id": "12", "name": "Шеврон «Прапор України»", "image": "static/img/flag.jpg", "price": 120},
+  {"id": "13", "name": "Шеврон «Група крові»", "image": "static/img/blood-type.jpg", "price": 120},
+  {"id": "14", "name": "Шеврон «Тризуб»", "image": "static/img/trident.jpg", "price": 120},
+  {"id": "15", "name": "Шеврон «Прапор України»", "image": "static/img/flag.jpg", "price": 120},
+  {"id": "16", "name": "Шеврон «Група крові»", "image": "static/img/blood-type.jpg", "price": 120},
+  {"id": "17", "name": "Шеврон «Прапор України»", "image": "static/img/flag.jpg", "price": 120},
+  {"id": "18", "name": "Шеврон «Група крові»", "image": "static/img/blood-type.jpg", "price": 120},
+  {"id": "19", "name": "Шеврон «Тризуб»", "image": "static/img/trident.jpg", "price": 120},
+  {"id": "20", "name": "Шеврон «Прапор України»", "image": "static/img/flag.jpg", "price": 120}
+]
