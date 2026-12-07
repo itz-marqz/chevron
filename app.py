@@ -35,6 +35,7 @@ PHONE_RE = re.compile(r"^[+0-9\s()\-]{10,20}$")
 PHOTO_EXT = {"jpg", "jpeg", "png", "webp"}
 ALLOWED_EXT = PHOTO_EXT | {"gif", "bmp", "heic", "pdf"}
 CAPTION_LIMIT = 1024  # ліміт підпису до фото/документа в Telegram
+MESSAGE_LIMIT = 4096  # ліміт тексту одного повідомлення в Telegram
 
 
 class TelegramError(Exception):
@@ -71,8 +72,9 @@ def tg(method: str, data: dict, files: dict | None = None) -> dict:
         payload = requests.post(url, data=data, files=files, timeout=30).json()
     except (requests.RequestException, ValueError):
         raise TelegramError("Не вдалося зв'язатися з Telegram") from None
-    if not payload.get("ok"):
-        raise TelegramError(payload.get("description", "невідома помилка Telegram"))
+    if not isinstance(payload, dict) or not payload.get("ok"):
+        desc = payload.get("description") if isinstance(payload, dict) else None
+        raise TelegramError(desc or "невідома помилка Telegram")
     return payload
 
 
@@ -115,11 +117,13 @@ def parse_items(raw):
     merged = {}
     for item in raw:
         try:
-            qty = int(item["quantity"])
+            raw_qty = item["quantity"]
+            qty = int(raw_qty)
             pid = clean(item["id"], 40)
-        except (TypeError, KeyError, ValueError):
+        except (TypeError, KeyError, ValueError, OverflowError):
             return None
-        if not pid or not 0 < qty <= 10000:
+        # відкидаємо булеві значення та дробові кількості (2.5 не має тихо ставати 2)
+        if isinstance(raw_qty, bool) or float(raw_qty) != qty or not pid or not 0 < qty <= 10000:
             return None
         merged[pid] = merged.get(pid, 0) + qty
     names = product_names()
@@ -184,6 +188,8 @@ def api_order():
         )
         if mismatch:
             text += "\n\n⚠️ Сума на сайті відрізнялася — перераховано за оптовою сіткою."
+        if len(text) > MESSAGE_LIMIT:
+            return fail("Забагато позицій у замовленні. Зменште кількість або напишіть нам у Telegram.", 400)
 
         send_message(text)
         return ok()
@@ -228,6 +234,8 @@ def api_custom_order():
                 return fail("Непідтримуваний формат файлу. Дозволені: JPG, PNG, WEBP, GIF, PDF.", 400)
             saved = UPLOAD_DIR / f"{uuid.uuid4().hex}.{ext}"  # власне ім'я — без ризику path traversal
             upload.save(saved)
+            if saved.stat().st_size == 0:
+                return fail("Файл порожній.", 400)
             send_with_file(text, saved, secure_filename(upload.filename) or f"sketch.{ext}", ext)
         else:
             send_message(text)
