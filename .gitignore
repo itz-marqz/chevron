@@ -7,3 +7,22 @@ uploads/*
 
 .DS_Store
 .pytest_cache/
+
+# secrets and local env
+.env.*
+!.env.example
+.venv/
+
+# local databases and data dumps
+*.db
+*.sqlite
+*.sqlite3
+*.sql
+*.dump
+*.csv
+*.xlsx
+
+# personal documents
+*.doc
+*.docx
+*.pdf
