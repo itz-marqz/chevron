@@ -47,6 +47,8 @@ def tg(monkeypatch, tmp_path):
     monkeypatch.setattr(chevron, "CHAT_ID", "-100500")
     monkeypatch.setattr(chevron, "UPLOAD_DIR", tmp_path)
     monkeypatch.setattr(chevron.requests, "post", post)
+    monkeypatch.setattr(chevron.time, "sleep", lambda s: state.setdefault("sleeps", []).append(s))
+    chevron._recent_orders.clear()
     chevron.app.config["TESTING"] = True
     return state
 
@@ -280,3 +282,91 @@ def test_custom_order_unexpected_error_still_removes_file(client, tg, tmp_path, 
     assert r.status_code == 500
     assert "disk-detail" not in r.get_data(as_text=True)
     assert list(tmp_path.iterdir()) == []
+
+
+# ---- ідемпотентність замовлення ----
+
+def test_duplicate_order_is_not_sent_twice(client, tg):
+    r1 = client.post("/api/order", json=VALID_ORDER)
+    r2 = client.post("/api/order", json={**VALID_ORDER, "phone": "+38 (067) 123-45-67", "fullname": " іван  петренко "})
+    assert r1.status_code == r2.status_code == 200 and r2.get_json()["status"] == "success"
+    assert methods(tg) == ["sendMessage"]
+
+
+def test_different_cart_or_contact_is_not_a_duplicate(client, tg):
+    client.post("/api/order", json=VALID_ORDER)
+    client.post("/api/order", json={**VALID_ORDER, "items": [{"id": "1", "quantity": 6}]})
+    client.post("/api/order", json={**VALID_ORDER, "phone": "+380 50 000 00 00"})
+    assert methods(tg) == ["sendMessage"] * 3
+
+
+def test_duplicate_allowed_after_window(client, tg, monkeypatch):
+    clock = [1000.0]
+    monkeypatch.setattr(chevron.time, "monotonic", lambda: clock[0])
+    client.post("/api/order", json=VALID_ORDER)
+    clock[0] += chevron.DEDUPE_TTL + 1
+    client.post("/api/order", json=VALID_ORDER)
+    assert methods(tg) == ["sendMessage"] * 2
+
+
+def test_failed_send_releases_key_so_retry_goes_through(client, tg):
+    tg["reply"] = {"ok": False, "description": "boom"}
+    assert client.post("/api/order", json=VALID_ORDER).status_code == 502
+    tg["reply"] = {"ok": True, "result": {}}
+    assert client.post("/api/order", json=VALID_ORDER).status_code == 200
+    assert methods(tg) == ["sendMessage"] * 2
+
+
+# ---- retry при 429 ----
+
+def _rate_limited(retry_after=None):
+    body = {"ok": False, "error_code": 429, "description": "Too Many Requests"}
+    if retry_after is not None:
+        body["parameters"] = {"retry_after": retry_after}
+    return body
+
+
+def test_429_retries_with_retry_after_then_succeeds(client, tg):
+    replies = iter([_rate_limited(3), _rate_limited(2), {"ok": True, "result": {}}])
+    tg["reply"] = lambda m: next(replies)
+    assert client.post("/api/order", json=VALID_ORDER).status_code == 200
+    assert len(tg["calls"]) == 3 and tg["sleeps"] == [3.0, 2.0]
+
+
+def test_429_without_retry_after_uses_exponential_backoff(client, tg):
+    replies = iter([_rate_limited(), _rate_limited(), {"ok": True, "result": {}}])
+    tg["reply"] = lambda m: next(replies)
+    assert client.post("/api/order", json=VALID_ORDER).status_code == 200
+    assert tg["sleeps"] == [1.0, 2.0]
+
+
+def test_429_gives_up_after_three_attempts_with_502(client, tg):
+    tg["reply"] = _rate_limited(1)
+    r = client.post("/api/order", json=VALID_ORDER)
+    assert r.status_code == 502 and len(tg["calls"]) == 3 and len(tg["sleeps"]) == 2
+    assert "SECRET" not in r.get_data(as_text=True)
+
+
+def test_429_with_huge_retry_after_does_not_hang(client, tg):
+    tg["reply"] = _rate_limited(3600)
+    assert client.post("/api/order", json=VALID_ORDER).status_code == 502
+    assert len(tg["calls"]) == 1 and not tg.get("sleeps")
+
+
+def test_non_429_error_is_not_retried(client, tg):
+    tg["reply"] = {"ok": False, "error_code": 400, "description": "bad"}
+    assert client.post("/api/order", json=VALID_ORDER).status_code == 502
+    assert len(tg["calls"]) == 1
+
+
+def test_429_retry_rewinds_file(client, tg, tmp_path):
+    reads = []
+
+    def reply(method):
+        reads.append(1)
+        return _rate_limited(1) if len(reads) == 1 else {"ok": True, "result": {}}
+
+    tg["reply"] = reply
+    data = {**VALID_CUSTOM, "file": (io.BytesIO(b"x" * 10), "a.png")}
+    assert client.post("/api/custom-order", data=data, content_type="multipart/form-data").status_code == 200
+    assert len(tg["calls"]) == 2

@@ -1,9 +1,12 @@
 """Chevronukrainianstore — Flask-бекенд: замовлення з сайту -> Telegram-бот менеджера."""
+import hashlib
 import html
 import json
 import logging
 import os
 import re
+import threading
+import time
 import uuid
 from pathlib import Path
 
@@ -36,6 +39,9 @@ PHOTO_EXT = {"jpg", "jpeg", "png", "webp"}
 ALLOWED_EXT = PHOTO_EXT | {"gif", "bmp", "heic", "pdf"}
 CAPTION_LIMIT = 1024  # ліміт підпису до фото/документа в Telegram
 MESSAGE_LIMIT = 4096  # ліміт тексту одного повідомлення в Telegram
+TG_ATTEMPTS = 3  # спроб на один виклик при HTTP 429 від Telegram
+TG_MAX_WAIT = 10  # макс. пауза (с) між спробами: довше запит користувача не тримаємо
+DEDUPE_TTL = 90  # вікно (с), у якому ідентичне замовлення вважається дублем
 
 
 class TelegramError(Exception):
@@ -65,13 +71,43 @@ def fail(message: str, code: int):
     return jsonify(status="error", message=message), code
 
 
+def _retry_after(resp, payload) -> float | None:
+    """Пауза після 429 з тіла відповіді Telegram (parameters.retry_after) або заголовка Retry-After."""
+    params = payload.get("parameters") if isinstance(payload, dict) else None
+    for raw in (params.get("retry_after") if isinstance(params, dict) else None,
+                getattr(resp, "headers", {}).get("Retry-After")):
+        try:
+            return max(float(raw), 0.0)
+        except (TypeError, ValueError):
+            continue
+    return None
+
+
+def _is_429(resp, payload) -> bool:
+    return getattr(resp, "status_code", None) == 429 or (
+        isinstance(payload, dict) and payload.get("error_code") == 429)
+
+
 def tg(method: str, data: dict, files: dict | None = None) -> dict:
-    """Виклик Telegram Bot API. URL містить токен, тому текст помилок requests не логуємо."""
+    """Виклик Telegram Bot API з retry при 429. URL містить токен, тому текст помилок requests не логуємо."""
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/{method}"
-    try:
-        payload = requests.post(url, data=data, files=files, timeout=30).json()
-    except (requests.RequestException, ValueError):
-        raise TelegramError("Не вдалося зв'язатися з Telegram") from None
+    for attempt in range(TG_ATTEMPTS):
+        for _, fh in (files or {}).values():
+            fh.seek(0)  # повторна відправка файлу читає його з початку
+        try:
+            resp = requests.post(url, data=data, files=files, timeout=30)
+            payload = resp.json()
+        except (requests.RequestException, ValueError):
+            raise TelegramError("Не вдалося зв'язатися з Telegram") from None
+        if _is_429(resp, payload) and attempt < TG_ATTEMPTS - 1:
+            wait = _retry_after(resp, payload)
+            wait = min(2.0 ** attempt, TG_MAX_WAIT) if wait is None else wait
+            if wait > TG_MAX_WAIT:
+                break  # занадто довге очікування: віддаємо помилку, а не підвішуємо запит
+            log.warning("Telegram 429 (%s), повтор через %.1f с (спроба %d/%d)", method, wait, attempt + 1, TG_ATTEMPTS)
+            time.sleep(wait)
+            continue
+        break
     if not isinstance(payload, dict) or not payload.get("ok"):
         desc = payload.get("description") if isinstance(payload, dict) else None
         raise TelegramError(desc or "невідома помилка Telegram")
@@ -100,6 +136,34 @@ def send_with_file(text: str, path: Path, filename: str, ext: str) -> None:
         except TelegramError as e:  # напр. завеликі розміри зображення — шлемо як документ
             log.warning("sendPhoto не вдалося (%s), надсилаємо як документ", e)
     send("sendDocument", "document")
+
+
+_recent_orders: dict[str, float] = {}
+_recent_lock = threading.Lock()
+
+
+def order_key(fullname, phone, carrier, city, branch, items) -> str:
+    """Хеш складу кошика + контакту клієнта: повторне натискання «Надіслати» дає той самий ключ."""
+    parts = [fullname.casefold(), re.sub(r"\D", "", phone), carrier, city.casefold(), branch.casefold(),
+             json.dumps(sorted(items), ensure_ascii=False)]
+    return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
+
+
+def claim_order(key: str) -> bool:
+    """True — замовлення нове (ключ зарезервовано); False — дубль у вікні DEDUPE_TTL."""
+    now = time.monotonic()
+    with _recent_lock:
+        for k in [k for k, exp in _recent_orders.items() if exp <= now]:
+            del _recent_orders[k]
+        if key in _recent_orders:
+            return False
+        _recent_orders[key] = now + DEDUPE_TTL
+        return True
+
+
+def release_order(key: str) -> None:
+    with _recent_lock:
+        _recent_orders.pop(key, None)
 
 
 def product_names() -> dict:
@@ -191,7 +255,15 @@ def api_order():
         if len(text) > MESSAGE_LIMIT:
             return fail("Забагато позицій у замовленні. Зменште кількість або напишіть нам у Telegram.", 400)
 
-        send_message(text)
+        key = order_key(fullname, phone, carrier, city, branch, items)
+        if not claim_order(key):
+            log.info("Дубль замовлення у вікні %s с: не надсилаємо в Telegram повторно", DEDUPE_TTL)
+            return ok()
+        try:
+            send_message(text)
+        except BaseException:
+            release_order(key)  # не доставлено: повторна спроба клієнта має пройти
+            raise
         return ok()
     except HTTPException:
         raise
