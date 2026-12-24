@@ -6,19 +6,19 @@ A robust, lightweight e-commerce web application tailored for custom embroidered
 
 ## 🚀 Key Features
 
-* **Dynamic Bulk Pricing Grid:** The server independently calculates and re-verifies total costs based on wholesale tiers (from 1 to 500+ items), preventing client-side price manipulation via DevTools.
+* **Per-SKU Bulk Pricing Grid:** The server recalculates every line from `products.json` using wholesale discounts per article (−6% from 5 pcs, −12% from 10, −18% from 30, −24% from 50); 50–99 pcs include free design of the layout, 100+ pcs are negotiated with the manager. Discounts are never applied to the cart total, preventing client-side price manipulation via DevTools.
 * **Direct Telegram Bot Integration:** 
   * Instant order notifications sent directly to a manager's Telegram supergroup with formatted HTML messages.
   * Secure handling of custom design requests supporting image uploads (PNG, JPEG, WEBP, PDF up to 10MB) with automatic server-side cleanup.
   * Smart splitting for long descriptions exceeding Telegram's 1024-character caption limit.
-* **Automated Catalog Pipeline (`convert.py`):** A custom Python script powered by `pandas` and `openpyxl` that converts raw Excel inventory files (`products.xlsx`) into structured JSON, complete with strict data validation, row-by-row error logging, and duplicate checks.
+* **Automated Catalog Pipeline (`convert.py`):** A custom Python script powered by `pandas`, `openpyxl`, `pypdf` and `Pillow` that converts the Excel inventory (`products.xlsx`) and the layout PDFs into structured JSON and web-optimised WebP photos, complete with strict data validation, row-by-row error logging, and duplicate checks.
 * **Secure File Handling:** Implements robust file validation, UUID-based renaming to prevent path traversal attacks, and safe resource cleanup (`finally` blocks).
 
 ---
 
 ## 🛠️ Tech Stack
 
-* **Backend:** Python, Flask, Gunicorn, Requests, Python-dotenv, Pandas, Openpyxl
+* **Backend:** Python, Flask, Gunicorn, Requests, Python-dotenv, Pandas, Openpyxl, pypdf, Pillow
 * **Frontend:** HTML5, CSS3, Vanilla JavaScript, Responsive Design
 * **Integrations:** Telegram Bot API
 
@@ -33,7 +33,7 @@ During the development of this project, several architectural and integration hu
    * *Solution:* Traced update history via the Telegram Bot API (`getUpdates` endpoint) to capture the exact chat ID with the required `-100` prefix, ensuring seamless message delivery.
 2. **Client-Side vs. Server-Side Price Trust:**
    * *Problem:* Relying on frontend totals leaves the checkout vulnerable to tampering.
-   * *Solution:* Implemented an authoritative backend pricing function (`unit_price`) that recalculates order costs independently, adding a warning flag to manager notifications if client totals mismatch.
+   * *Solution:* Implemented an authoritative backend pricing function (`price_of`) that recalculates order costs independently, adding a warning flag to manager notifications if client totals mismatch.
 3. **Large File Management & Telegram Limits:**
    * *Problem:* Telegram restricts photo captions to 1024 characters and rejects oversized or improperly formatted files.
    * *Solution:* Built a two-tier fallback system: if an image fails `sendPhoto` or exceeds limits, it gracefully downgrades to `sendDocument`, sending long text blocks as separate messages.

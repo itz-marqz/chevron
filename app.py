@@ -31,14 +31,18 @@ app.config["MAX_CONTENT_LENGTH"] = 10 * 1024 * 1024  # 10 МБ
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("chevron")
 
-# [мін. кількість, ціна за шт] — ціна діє на ВСІ шеврони за ЗАГАЛЬНОЮ кількістю
-TIERS = [(1, 120), (5, 110), (10, 95), (30, 85), (50, 75), (100, 65), (200, 55), (500, 50)]
+# Оптова сітка рахується ОКРЕМО для кожного артикула (не за сумою кошика)
+TIERS = [(1, 0), (5, 6), (10, 12), (30, 18), (50, 24)]  # (мін. кількість одного артикула, знижка %)
+FREE_DESIGN_FROM = 50  # 50..99 шт одного артикула: −24% і безкоштовна розробка макету
+NEGOTIABLE_FROM = 100  # від 100 шт одного артикула: ціна договірна, автознижку не застосовуємо
+MAX_ITEMS = 300  # макс. кількість різних артикулів в одному замовленні
 CARRIERS = {"Нова Пошта", "Укрпошта"}
 PHONE_RE = re.compile(r"^[+0-9\s()\-]{10,20}$")
 PHOTO_EXT = {"jpg", "jpeg", "png", "webp"}
 ALLOWED_EXT = PHOTO_EXT | {"gif", "bmp", "heic", "pdf"}
 CAPTION_LIMIT = 1024  # ліміт підпису до фото/документа в Telegram
 MESSAGE_LIMIT = 4096  # ліміт тексту одного повідомлення в Telegram
+SPLIT_LIMIT = 4000  # довгі замовлення діляться на повідомлення до цього розміру (запас під префікс і емодзі)
 TG_ATTEMPTS = 3  # спроб на один виклик при HTTP 429 від Telegram
 TG_MAX_WAIT = 10  # макс. пауза (с) між спробами: довше запит користувача не тримаємо
 DEDUPE_TTL = 90  # вікно (с), у якому ідентичне замовлення вважається дублем
@@ -48,8 +52,16 @@ class TelegramError(Exception):
     pass
 
 
-def unit_price(qty: int) -> int:
-    return next(price for minimum, price in reversed(TIERS) if qty >= minimum)
+def discount_pct(qty: int) -> int:
+    return next(pct for minimum, pct in reversed(TIERS) if qty >= minimum)
+
+
+def price_of(item: dict) -> tuple[int, int] | None:
+    """(знижка %, ціна за шт) для позиції; None — договірна ціна (від NEGOTIABLE_FROM шт одного артикула)."""
+    if item["qty"] >= NEGOTIABLE_FROM:
+        return None
+    pct = discount_pct(item["qty"])
+    return pct, (item["price"] * (100 - pct) + 50) // 100  # half-up; JS: Math.floor((price*(100-pct)+50)/100)
 
 
 def esc(value) -> str:
@@ -166,17 +178,15 @@ def release_order(key: str) -> None:
         _recent_orders.pop(key, None)
 
 
-def product_names() -> dict:
-    try:
-        data = json.loads((BASE_DIR / "static/data/products.json").read_text(encoding="utf-8"))
-        return {str(p["id"]): str(p["name"]) for p in data}
-    except (OSError, ValueError, KeyError, TypeError):
-        return {}
+def load_catalog() -> dict:
+    """Каталог з products.json. Зламаний або відсутній файл — виняток (5xx), а не «невідомий товар»."""
+    data = json.loads((BASE_DIR / "static/data/products.json").read_text(encoding="utf-8"))
+    return {str(p["id"]): p for p in data}
 
 
 def parse_items(raw):
-    """Повертає [(назва, кількість)] або None, якщо дані некоректні."""
-    if not isinstance(raw, list) or not raw or len(raw) > 100:
+    """Повертає [{id, name, price, qty}] або None, якщо дані некоректні чи є невідомий артикул."""
+    if not isinstance(raw, list) or not raw or len(raw) > 1000:
         return None
     merged = {}
     for item in raw:
@@ -190,8 +200,46 @@ def parse_items(raw):
         if isinstance(raw_qty, bool) or float(raw_qty) != qty or not pid or not 0 < qty <= 10000:
             return None
         merged[pid] = merged.get(pid, 0) + qty
-    names = product_names()
-    return [(names.get(pid, f"Шеврон №{pid}"), qty) for pid, qty in merged.items()]
+    if len(merged) > MAX_ITEMS:
+        return None
+    catalog = load_catalog()  # поза try/except у виклику: збій каталогу — 500, не 400
+    items = []
+    for pid, qty in merged.items():
+        product = catalog.get(pid)
+        if product is None:
+            return None  # ID, якого немає в products.json, — 400
+        items.append({"id": pid, "name": str(product["name"]), "price": int(product["price"]), "qty": qty})
+    return items
+
+
+def item_block(item: dict) -> str:
+    """Рядок (або два) позиції для Telegram."""
+    qty = item["qty"]
+    price = price_of(item)
+    if price is None:
+        return f"• [{esc(item['id'])}] {esc(item['name'])} — {qty} шт: договірна (уточнити з клієнтом)"
+    pct, unit = price
+    discount = f" (−{pct}%)" if pct else ""
+    text = f"• [{esc(item['id'])}] {esc(item['name'])} — {qty} шт × {unit} грн{discount} = {unit * qty} грн"
+    if qty >= FREE_DESIGN_FROM:
+        text += "\n🎁 Безкоштовна розробка макету"
+    return text
+
+
+def split_message(blocks: list[str]) -> list[str]:
+    """Склеює блоки в повідомлення до SPLIT_LIMIT символів; розрив лише між блоками, HTML не ламається."""
+    parts, current = [], ""
+    for block in blocks:
+        joined = f"{current}\n{block}" if current else block
+        if current and len(joined) > SPLIT_LIMIT:
+            parts.append(current)
+            current = block
+        else:
+            current = joined
+    parts.append(current)
+    if len(parts) > 1:
+        parts = [f"<b>(частина {i}/{len(parts)})</b>\n{part}" for i, part in enumerate(parts, 1)]
+    return parts
 
 
 @app.errorhandler(RequestEntityTooLarge)
@@ -225,42 +273,48 @@ def api_order():
         if not items:
             return fail("Кошик порожній або містить некоректні товари.", 400)
 
-        # Кількість і суму рахуємо самі — значенням із браузера не довіряємо
-        qty = sum(q for _, q in items)
-        unit = unit_price(qty)
-        total = qty * unit
+        # Ціни рахуємо самі з products.json по кожному артикулу окремо — значенням із браузера не довіряємо
+        priced = [(item, *price_of(item)) for item in items if item["qty"] < NEGOTIABLE_FROM]
+        known_total = sum(unit * item["qty"] for item, _, unit in priced)
+        qty = sum(item["qty"] for item in items)
+        mismatch = False
+        if priced:  # перевіряємо лише позиції з відомою ціною; «договірна» сума не порівнюється
+            try:
+                mismatch = abs(float(data.get("total")) - known_total) > 0.01
+            except (TypeError, ValueError):
+                mismatch = True
+            if mismatch:
+                log.warning("Сума з браузера (%r) не збігається з розрахунком (%s)", data.get("total"), known_total)
 
-        try:
-            mismatch = abs(float(data.get("total")) - total) > 0.01
-        except (TypeError, ValueError):
-            mismatch = True
+        if not priced:
+            payable = "Договірна (уточнить менеджер)"
+        elif len(priced) < len(items):
+            payable = f"{known_total} грн + позиції за договірною ціною"
+        else:
+            payable = f"{known_total} грн"
+        footer = f"🔢 <b>Разом:</b> {qty} шт\n💰 <b>До сплати:</b> {payable}"
         if mismatch:
-            log.warning("Сума з браузера (%r) не збігається з розрахунком (%s)", data.get("total"), total)
-
-        lines = "\n".join(f"• {esc(name)} — {q} шт" for name, q in items)
-        text = (
+            footer += "\n\n⚠️ Сума на сайті відрізнялася — перераховано за оптовою сіткою."
+        blocks = [
             "🛒 <b>Нове замовлення з сайту</b>\n\n"
             f"👤 <b>ПІБ:</b> {esc(fullname)}\n"
             f"📞 <b>Телефон:</b> {esc(phone)}\n"
             f"🚚 <b>Доставка:</b> {esc(carrier)}\n"
             f"🏙 <b>Місто:</b> {esc(city)}\n"
             f"📮 <b>Відділення:</b> {esc(branch)}\n\n"
-            f"📦 <b>Товари:</b>\n{lines}\n\n"
-            f"🔢 <b>Разом:</b> {qty} шт\n"
-            f"🏷 <b>Ціна за шт:</b> {unit} грн\n"
-            f"💰 <b>До сплати:</b> {total} грн"
-        )
-        if mismatch:
-            text += "\n\n⚠️ Сума на сайті відрізнялася — перераховано за оптовою сіткою."
-        if len(text) > MESSAGE_LIMIT:
-            return fail("Забагато позицій у замовленні. Зменште кількість або напишіть нам у Telegram.", 400)
+            "📦 <b>Товари:</b>",
+            *(item_block(item) for item in items),
+            "\n" + footer,
+        ]
+        messages = split_message(blocks)
 
-        key = order_key(fullname, phone, carrier, city, branch, items)
+        key = order_key(fullname, phone, carrier, city, branch, [(item["id"], item["qty"]) for item in items])
         if not claim_order(key):
             log.info("Дубль замовлення у вікні %s с: не надсилаємо в Telegram повторно", DEDUPE_TTL)
             return ok()
         try:
-            send_message(text)
+            for text in messages:
+                send_message(text)
         except BaseException:
             release_order(key)  # не доставлено: повторна спроба клієнта має пройти
             raise
@@ -328,7 +382,8 @@ def api_custom_order():
 # Головна сторінка: templates/index.html, статика (css, js, products.json, фото) — з папки static/
 @app.get("/")
 def index():
-    return render_template("index.html")
+    pricing = {"tiers": TIERS, "freeDesignFrom": FREE_DESIGN_FROM, "negotiableFrom": NEGOTIABLE_FROM}
+    return render_template("index.html", pricing=pricing)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -16,9 +17,10 @@ VALID_ORDER = {
     "carrier": "Нова Пошта",
     "city": "Київ",
     "branch": "Відділення 1",
-    "items": [{"id": "1", "quantity": 5}],
-    "total": 550,
+    "items": [{"id": "SH-0001", "quantity": 5}],
+    "total": 605,  # SH-0001: 129 грн, 5 шт -> −6% -> 121 грн/шт
 }
+CATALOG_IDS = [p["id"] for p in json.loads((Path(__file__).resolve().parent.parent / "static/data/products.json").read_text(encoding="utf-8"))]
 VALID_CUSTOM = {"name": "Олена", "phone": "+380671234567", "idea": "Котик з трезубцем"}
 
 
@@ -78,36 +80,44 @@ def test_esc_escapes_html_special_chars():
     assert chevron.esc("<b>&") == "&lt;b&gt;&amp;"
 
 
-def test_parse_items_merges_and_names_unknown_ids(monkeypatch):
-    monkeypatch.setattr(chevron, "product_names", lambda: {"1": "Тест"})
-    assert chevron.parse_items([{"id": "1", "quantity": 2}, {"id": "1", "quantity": 1}, {"id": "7", "quantity": 4}]) == [
-        ("Тест", 3),
-        ("Шеврон №7", 4),
+def test_parse_items_merges_by_sku_and_takes_data_from_catalog():
+    assert chevron.parse_items([{"id": "SH-0001", "quantity": 2}, {"id": "SH-0001", "quantity": 1}, {"id": "SH-0002", "quantity": 4}]) == [
+        {"id": "SH-0001", "name": "Шеврон «Ти ж хотів землі цієї»", "price": 129, "qty": 3},
+        {"id": "SH-0002", "name": "Шеврон «Волонтер — обісрусь, але дістану»", "price": 129, "qty": 4},
     ]
 
 
-def test_product_names_falls_back_on_missing_or_bad_file(monkeypatch, tmp_path):
+def test_parse_items_rejects_unknown_id_and_too_many_skus(monkeypatch):
+    assert chevron.parse_items([{"id": "SH-0001", "quantity": 1}, {"id": "SH-9999", "quantity": 1}]) is None
+    monkeypatch.setattr(chevron, "load_catalog", lambda: {f"X{i}": {"name": "Н", "price": 100} for i in range(301)})
+    assert chevron.parse_items([{"id": f"X{i}", "quantity": 1} for i in range(301)]) is None
+
+
+def test_load_catalog_raises_on_missing_or_broken_file(monkeypatch, tmp_path):
     monkeypatch.setattr(chevron, "BASE_DIR", tmp_path)
-    assert chevron.product_names() == {}
+    with pytest.raises(OSError):
+        chevron.load_catalog()
     (tmp_path / "static" / "data").mkdir(parents=True)
     (tmp_path / "static" / "data" / "products.json").write_text("{broken", encoding="utf-8")
-    assert chevron.product_names() == {}
+    with pytest.raises(ValueError):
+        chevron.load_catalog()
 
 
 # ---- /api/order ----
 
-def test_order_success_recalculates_total_and_merges_items(client, tg, monkeypatch):
-    monkeypatch.setattr(chevron, "product_names", lambda: {"1": "Тест"})
-    body = {**VALID_ORDER, "items": [{"id": "1", "quantity": 3}, {"id": "1", "quantity": 2}, {"id": "9", "quantity": 1}], "total": 1}
+def test_order_success_recalculates_total_and_merges_items(client, tg):
+    body = {**VALID_ORDER, "items": [{"id": "SH-0001", "quantity": 3}, {"id": "SH-0001", "quantity": 2}, {"id": "SH-0002", "quantity": 1}], "total": 1}
     r = client.post("/api/order", json=body)
     assert r.status_code == 200
     assert r.get_json()["status"] == "success"
     assert methods(tg) == ["sendMessage"]
     text = tg["calls"][0]["data"]["text"]
     assert "🔢 <b>Разом:</b> 6 шт" in text
-    assert "💰 <b>До сплати:</b> 660 грн" in text  # 6 шт -> тариф 110
-    assert "Шеврон №9" in text
-    assert "⚠️" in text  # 1 з браузера != 660
+    assert "• [SH-0001] Шеврон «Ти ж хотів землі цієї» — 5 шт × 121 грн (−6%) = 605 грн" in text
+    assert "• [SH-0002] Шеврон «Волонтер — обісрусь, але дістану» — 1 шт × 129 грн = 129 грн" in text
+    assert "💰 <b>До сплати:</b> 734 грн" in text
+    assert "Ціна за шт" not in text
+    assert "⚠️" in text  # 1 з браузера != 734
 
 
 def test_order_escapes_user_input(client, tg):
@@ -133,8 +143,9 @@ def test_order_rejects_invalid_fields(client, tg, field, value):
     [{"id": "1", "quantity": "x"}],
     [{"id": "1"}],
     [{"id": "", "quantity": 1}],
-    [{"id": "1", "quantity": 10001}],
-    [{"id": str(i), "quantity": 1} for i in range(101)],
+    [{"id": "SH-0001", "quantity": 10001}],
+    [{"id": "SH-9999", "quantity": 1}],  # немає в products.json
+    [{"id": f"SH-{i:04d}", "quantity": 1} for i in range(1, 302)],  # 301 різний артикул
 ])
 def test_order_rejects_bad_items(client, tg, items):
     r = client.post("/api/order", json={**VALID_ORDER, "items": items})
@@ -192,12 +203,98 @@ def test_order_unexpected_error_returns_generic_500(client, tg, monkeypatch):
     assert "internal-detail-42" not in r.get_data(as_text=True)
 
 
-def test_order_too_long_message_is_rejected_before_sending(client, tg, monkeypatch):
-    monkeypatch.setattr(chevron, "product_names", lambda: {})
-    items = [{"id": f"{i:03d}" + "x" * 37, "quantity": 1} for i in range(100)]
+def test_long_order_is_split_into_messages_under_limit(client, tg):
+    items = [{"id": pid, "quantity": 1} for pid in CATALOG_IDS]  # весь каталог
     r = client.post("/api/order", json={**VALID_ORDER, "items": items})
-    assert r.status_code == 400
+    assert r.status_code == 200
+    texts = [c["data"]["text"] for c in tg["calls"]]
+    assert len(texts) > 1
+    assert all(len(t) <= chevron.MESSAGE_LIMIT for t in texts)
+    assert texts[0].startswith("<b>(частина 1/")
+    assert f"[{CATALOG_IDS[0]}]" in texts[0] and f"[{CATALOG_IDS[-1]}]" in texts[-1]
+    assert sum("До сплати" in t for t in texts) == 1 and "До сплати" in texts[-1]
+    assert sum(t.count("• [SH-") for t in texts) == len(CATALOG_IDS)  # жодну позицію не втрачено і не задубльовано
+
+
+def test_order_with_300_skus_is_accepted(client, tg, monkeypatch):
+    catalog = {f"X{i}": {"id": f"X{i}", "name": f"Н{i}", "price": 100} for i in range(300)}
+    monkeypatch.setattr(chevron, "load_catalog", lambda: catalog)
+    items = [{"id": f"X{i}", "quantity": 1} for i in range(300)]
+    r = client.post("/api/order", json={**VALID_ORDER, "items": items})
+    assert r.status_code == 200
+    assert len(tg["calls"]) > 1
+
+
+def test_failed_chunk_releases_key_and_retry_resends(client, tg):
+    items = [{"id": pid, "quantity": 1} for pid in CATALOG_IDS]
+    body = {**VALID_ORDER, "items": items}
+
+    def reply(method):
+        if len(tg["calls"]) == 2:  # друга частина не пройшла
+            return {"ok": False, "description": "boom"}
+        return {"ok": True, "result": {}}
+
+    tg["reply"] = reply
+    assert client.post("/api/order", json=body).status_code == 502
+    tg["reply"] = {"ok": True, "result": {}}
+    assert client.post("/api/order", json=body).status_code == 200
+    assert len(tg["calls"]) > 3
+
+
+def test_order_with_broken_catalog_returns_500_and_sends_nothing(client, tg, monkeypatch, tmp_path):
+    monkeypatch.setattr(chevron, "BASE_DIR", tmp_path)  # немає products.json
+    r = client.post("/api/order", json=VALID_ORDER)
+    assert r.status_code == 500
     assert tg["calls"] == []
+
+
+def test_order_with_negotiable_quantity_has_no_warning_and_no_invented_sum(client, tg):
+    r = client.post("/api/order", json={**VALID_ORDER, "items": [{"id": "SH-0001", "quantity": 120}], "total": "abc"})
+    assert r.status_code == 200
+    text = tg["calls"][0]["data"]["text"]
+    assert "• [SH-0001] Шеврон «Ти ж хотів землі цієї» — 120 шт: договірна (уточнити з клієнтом)" in text
+    assert "💰 <b>До сплати:</b> Договірна (уточнить менеджер)" in text
+    assert "⚠️" not in text and " грн" not in text.split("💰")[1]
+
+
+def test_mixed_order_counts_known_part_and_marks_negotiable(client, tg):
+    items = [{"id": "SH-0001", "quantity": 5}, {"id": "SH-0002", "quantity": 100}]
+    r = client.post("/api/order", json={**VALID_ORDER, "items": items, "total": 605})
+    assert r.status_code == 200
+    text = tg["calls"][0]["data"]["text"]
+    assert "💰 <b>До сплати:</b> 605 грн + позиції за договірною ціною" in text
+    assert "⚠️" not in text
+
+
+def test_discount_is_per_sku_not_per_cart(client, tg):
+    items = [{"id": "SH-0001", "quantity": 20}, {"id": "SH-0002", "quantity": 30}]  # 50 шт разом, але по артикулу
+    r = client.post("/api/order", json={**VALID_ORDER, "items": items, "total": 5460})
+    assert r.status_code == 200
+    text = tg["calls"][0]["data"]["text"]
+    assert "20 шт × 114 грн (−12%) = 2280 грн" in text  # SH-0001: 129 грн, −12%
+    assert "30 шт × 106 грн (−18%) = 3180 грн" in text  # SH-0002: 129 грн, −18%
+    assert "−24%" not in text
+    assert "💰 <b>До сплати:</b> 5460 грн" in text
+    assert "⚠️" not in text
+
+
+def test_free_design_note_for_50_to_99(client, tg):
+    r = client.post("/api/order", json={**VALID_ORDER, "items": [{"id": "SH-0001", "quantity": 50}], "total": 4900})
+    assert r.status_code == 200
+    text = tg["calls"][0]["data"]["text"]
+    assert "50 шт × 98 грн (−24%) = 4900 грн" in text
+    assert "🎁 Безкоштовна розробка макету" in text
+
+
+def test_index_embeds_pricing_json(client):
+    html = client.get("/").get_data(as_text=True)
+    match = re.search(r'<script type="application/json" id="pricing">(.*?)</script>', html, re.S)
+    assert match, "у index.html немає <script id=\"pricing\">"
+    assert json.loads(match.group(1)) == {
+        "tiers": [list(t) for t in chevron.TIERS],
+        "freeDesignFrom": chevron.FREE_DESIGN_FROM,
+        "negotiableFrom": chevron.NEGOTIABLE_FROM,
+    }
 
 
 # ---- /api/custom-order ----
@@ -295,7 +392,7 @@ def test_duplicate_order_is_not_sent_twice(client, tg):
 
 def test_different_cart_or_contact_is_not_a_duplicate(client, tg):
     client.post("/api/order", json=VALID_ORDER)
-    client.post("/api/order", json={**VALID_ORDER, "items": [{"id": "1", "quantity": 6}]})
+    client.post("/api/order", json={**VALID_ORDER, "items": [{"id": "SH-0001", "quantity": 6}]})
     client.post("/api/order", json={**VALID_ORDER, "phone": "+380 50 000 00 00"})
     assert methods(tg) == ["sendMessage"] * 3
 

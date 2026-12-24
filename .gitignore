@@ -4,6 +4,7 @@ __pycache__/
 venv/
 uploads/*
 !uploads/.gitkeep
+_originals_backup/
 
 .DS_Store
 .pytest_cache/
@@ -21,6 +22,7 @@ uploads/*
 *.dump
 *.csv
 *.xlsx
+*.numbers
 
 # personal documents
 *.doc

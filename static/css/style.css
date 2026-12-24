@@ -118,8 +118,8 @@ dialog{width:min(560px,100% - 1.5rem);max-height:92vh;padding:1.2rem;border:3px 
 dialog::backdrop{background:rgba(0,0,0,.6)}
 .dlg-head{display:flex;justify-content:space-between;align-items:center}
 .dlg-head h2{margin:0}
-.item{display:grid;grid-template-columns:1fr auto;gap:.3rem .8rem;padding:.8rem 0;border-bottom:1px solid var(--line-color)}
-.qty{display:flex;align-items:center;gap:.4rem}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.3rem .8rem;padding:.8rem 0;border-bottom:1px solid var(--line-color)}
+.qty{display:flex;align-items:center;gap:.4rem;flex-wrap:wrap;justify-content:flex-end}
 .qty button{width:2rem;height:2rem;border-radius:50%;border:1px solid var(--line-color);background:none;color:var(--text-color);font-size:1.1rem;cursor:pointer}
 .sum{font-weight:700;line-height:1.5}
 .sum small{display:block;font-weight:400;color:var(--muted-color)}
@@ -190,3 +190,35 @@ mark{background:linear-gradient(transparent 62%,var(--accent-color) 62%);color:i
 }
 
 .nb{white-space:nowrap}
+
+/* Картка: артикул, опис, переноси без розірваних слів і без горизонтального скролу */
+.grid>*{min-width:0}
+.card h3,.card .desc,.item-main,.tier small{overflow-wrap:break-word}
+.card .sku,.item .sku{font:600 .75rem/1.4 var(--font-body);letter-spacing:.06em;color:var(--muted-color);white-space:nowrap}
+.card .desc{margin:0;color:var(--muted-color);font-size:.9rem;line-height:1.45;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.toolbar{grid-template-columns:minmax(0,1fr)}
+
+/* Кошик: ціна, знижка, підказка і статуси по кожному артикулу */
+.item-main{min-width:0}
+.item-main>b{overflow-wrap:break-word}
+.item-side{display:flex;flex-direction:column;align-items:flex-end;gap:.4rem}
+.line-sum{font:700 1rem var(--font-head);white-space:nowrap}
+.unit s{color:var(--muted-color)}
+.disc{color:var(--ok-color);font-weight:700}
+.hint{display:block;margin-top:.25rem;color:var(--muted-color);font-size:.85rem;line-height:1.4}
+.tag{display:inline-block;margin-top:.35rem;padding:.15rem .6rem;border-radius:.4rem;background:var(--accent-color);
+  color:var(--on-accent-color);font:700 .75rem/1.4 var(--font-body)}
+.status{display:inline-block;padding:.1rem .6rem;border:2px dashed var(--line-color);border-radius:2rem;font-weight:700;font-size:.85rem}
+.qty input{width:4.2rem;padding:.3rem .4rem;text-align:center}
+.qty button[data-act="del"]{width:auto;padding:0 .5rem;font-size:.9rem}
+
+/* Сітка цін: діапазони по артикулу, договірна ціна */
+.tier small{display:block;margin-top:.3rem;font-size:.8rem;font-weight:600;color:var(--text-color);line-height:1.35}
+.tier b{overflow-wrap:break-word}
+.tier b.txt{font:700 1rem var(--font-body)}
+@media (max-width:560px){
+  .item{grid-template-columns:minmax(0,1fr)}
+  .item-side{align-items:flex-start}
+  .qty{justify-content:flex-start}
+}
