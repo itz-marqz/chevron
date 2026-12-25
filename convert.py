@@ -6,7 +6,7 @@
 Фото: беремо найбільше вбудоване растрове зображення з PDF у _originals_backup/pdf/ (сам PDF не змінюємо).
 Якщо у _originals_backup/ є файл з іменем із колонки «Вихідне фото» і це ім'я не спільне
 для кількох артикулів — пріоритет у вихідного файлу.
-Імена з PINNED_PDF_SOURCES завжди беруться з PDF. Результат: static/img/<артикул>.webp.
+Імена з PINNED_PDF_SOURCES завжди беруться з PDF. Результат: static/img/<артикул>.webp і static/img/thumbs/<артикул>.webp (до 500 px).
 
 Встановлення:  pip install pandas openpyxl pypdf Pillow
 Запуск:        python convert.py
@@ -44,6 +44,8 @@ REQUIRED_COLUMNS = ["id", "name", "price", "pdf"]
 SOURCE_EXT = {".jpg", ".jpeg", ".png", ".webp"}
 WEB_MAX_SIDE = 1000  # більші фото зменшуємо до цієї сторони; 627 px не збільшуємо
 WEB_QUALITY = 85
+THUMB_DIR = IMG_DIR / "thumbs"  # static/img/thumbs/<артикул>.webp: мініатюри для сітки каталогу
+THUMB_MAX_SIDE = 500  # менші фото не збільшуємо (thumbnail() лише зменшує)
 # Спільні «Вихідне фото» (13 імен, 44 артикули): картинка ЗАВЖДИ з PDF, вихідний файл її не перезаписує.
 # Список зафіксовано, щоб правка чи пропуск рядків у Excel не зробили ім'я «унікальним».
 PINNED_PDF_SOURCES = frozenset({
@@ -192,6 +194,15 @@ def encode_web(im: Image.Image) -> bytes:
     return buf.getvalue()
 
 
+def encode_thumb(webp: bytes) -> bytes:
+    with Image.open(io.BytesIO(webp)) as im:
+        im = im.copy()
+    im.thumbnail((THUMB_MAX_SIDE, THUMB_MAX_SIDE), Image.Resampling.LANCZOS)
+    buf = io.BytesIO()
+    im.save(buf, "WEBP", quality=WEB_QUALITY, method=6)
+    return buf.getvalue()
+
+
 def photo_for(product, shared: dict, sources: dict, notes: list) -> tuple[bytes, str]:
     """Webp-байти фото та джерело ('source' або 'pdf'). Помилка — ValueError з причиною."""
     key = product["source"].lower()
@@ -250,12 +261,13 @@ def main():
     if not kept:
         die("Немає жодного товару з фото — products.json не змінено.")
 
-    webp_changed = 0
+    webp_changed = thumb_changed = 0
     catalog = []
     for p in kept:
         data, origin = photos[p["id"]]
         image_name = f"{p['id'].lower()}.webp"
         webp_changed += write_if_changed(IMG_DIR / image_name, data)
+        thumb_changed += write_if_changed(THUMB_DIR / image_name, encode_thumb(data))
         p["origin"] = origin
         catalog.append({"id": p["id"], "name": p["name"], "category": p["category"],
                         "description": p["description"], "price": p["price"],
@@ -278,6 +290,7 @@ def main():
         print(f"  {name}: {', '.join(ids)}")
     print(f"Вага static/img/*.webp ({len(catalog)} файлів, без PDF): {weight / 1024 / 1024:.2f} МБ")
     print(f"Записано: {webp_changed} webp змінено, {len(catalog) - webp_changed} без змін; "
+          f"thumbs/ змінено: {thumb_changed}; "
           f"{args.output.name} {'оновлено' if json_changed else 'без змін'}: {len(catalog)} {goods(len(catalog))}")
 
 

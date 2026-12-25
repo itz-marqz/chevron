@@ -33,27 +33,54 @@
 <main>
 <section id="top" class="wrap">
   <div class="patch hero">
-    <h1>Вишиті шеврони та патчі <mark><span class="nb">будь-якої</span> складності</mark> на замовлення</h1>
-    <p>Власне виробництво в Україні. Виготовлення від 1 шт. Готові моделі — за 1–3 дні, унікальні — до 7 днів.</p>
-    <div class="cta">
-      <a class="btn" href="#catalog">Обрати готову модель</a>
-      <a class="btn ghost" href="#custom">Замовити свій дизайн</a>
+    <div class="hero-copy">
+      <h1>Твій позивний. <span class="stitch">Наш стібок.</span></h1>
+      <p>Бери готовий шеврон із жартом або неси ідею — вишиємо так, щоб свої впізнали здалеку.</p>
+      <div class="cta">
+        <a class="btn" href="#catalog">Знайти свій</a>
+        <a class="btn ghost" id="hero-calc" href="#calc">Одягнути весь взвод</a>
+      </div>
+      <a class="text-link" href="#custom">Є ідея? Намалюємо макет</a>
+    </div>
+    <div class="board-stage">
+      <div id="board" class="board" role="group" aria-label="Тактичні зразки"></div>
     </div>
   </div>
 </section>
 
 <div class="ticker" aria-label="Наші переваги">
-  <div class="track"><div class="grp"><span>🔥 ВЛАСНЕ ВИРОБНИЦТВО</span><span>⚡ ВІДПРАВКА ЗА 1-3 ДНІ</span><span>🛡️ ПРЕМІУМ ЯКІСТЬ</span><span>📦 БЕЗКОШТОВНА ДОСТАВКА ВІД 2000 ГРН</span></div></div>
+  <div class="track"><div class="grp"><span>Позивний на рукав</span><i class="dia" aria-hidden="true"></i><span>Жарт, зрозумілий своїм</span><i class="dia" aria-hidden="true"></i><span>Емблема на весь взвод</span><i class="dia" aria-hidden="true"></i><span>Є ідея — буде стібок</span><i class="dia" aria-hidden="true"></i><span>Вишито в Україні</span><i class="dia" aria-hidden="true"></i></div></div>
 </div>
 
 <section id="about" class="wrap">
-  <h2>Про нас</h2>
-  <p class="lead">Власне виробництво в Україні: до 120 шевронів на день. Від одного шеврона для себе до великих партій для підрозділу чи клубу.</p>
-  <ul class="chips"><li>Приватні клієнти</li><li>Спортивні команди</li><li>Бригади</li><li>Організації</li></ul>
+  <p class="kicker">Про нас</p>
+  <h2>Шиємо не «для галочки»</h2>
+  <p class="lead">Штамповка однакова для всіх, а в кожної команди своя історія, свій кіт і свій чорний гумор. Ми вишиваємо в Україні: готові патчі з каталогу та ваші власні. Свій дизайн спершу бачите на макеті — нитки в хід ідуть лише після вашого «так».</p>
+  <div class="pcards">
+    <article class="pcard">
+      <h3>Собі</h3>
+      <b class="pc-sub">Один, але твій</b>
+      <p>Позивний, улюблений звір або фраза, яку ти кажеш щодня. Від однієї штуки.</p>
+      <a class="btn ghost" href="#catalog">Обрати собі</a>
+    </article>
+    <article class="pcard">
+      <h3>Подарунок і прикол</h3>
+      <b class="pc-sub">Щоб заіржали з порога</b>
+      <p>Побратиму, куму чи тій, хто тебе «охороняє». Готовий жарт із каталогу або ваш внутрішній мем.</p>
+      <button id="fun-btn" class="btn ghost" type="button">Шукати прикол</button>
+    </article>
+    <article class="pcard">
+      <h3>Підрозділ і волонтери</h3>
+      <b class="pc-sub">Щоб своїх було видно</b>
+      <p>Одна емблема на весь склад або партія на збір. Що більше одного виду — то дешевше кожен.</p>
+      <a class="btn ghost" href="#calc">Прикинути на склад</a>
+    </article>
+  </div>
+  <ul class="chips"><li>Макет до старту</li><li>Без шаблонів</li><li>Один стиль на весь склад</li><li>Пишете — відповідає людина</li></ul>
 </section>
 
 <section id="catalog" class="wrap">
-  <h2>Каталог готових шевронів</h2>
+  <h2>Каталог: знайди свій характер</h2>
   <div id="toolbar" class="toolbar" hidden>
     <input id="search" type="search" placeholder="Пошук за назвою, артикулом або описом…" aria-label="Пошук за назвою, артикулом або описом" autocomplete="off">
     <div id="chips" class="filters" role="group" aria-label="Категорії"></div>
@@ -61,34 +88,54 @@
   <p id="found" class="muted" aria-live="polite" hidden></p>
   <div id="grid" class="grid"><p class="muted">Завантажуємо каталог…</p></div>
   <div class="cat-actions">
-    <button id="more" class="btn ghost" type="button" hidden>Завантажити ще</button>
-    <button id="toggle-catalog" class="btn" type="button" hidden>Дивитися весь каталог</button>
+    <button id="more" class="btn ghost" type="button" hidden>Ще шевронів</button>
+    <button id="toggle-catalog" class="btn" type="button" hidden>Показати все</button>
   </div>
 </section>
 
 <section id="prices" class="wrap">
-  <div class="sec-head"><h2>Оптові ціни</h2><span class="sticker">Знижка до 24% на кожен вид</span></div>
-  <p class="lead">Знижка рахується окремо для кожного виду шеврона — за кількістю цього артикула в кошику, а не за загальною кількістю. Від 50 шт одного виду — безкоштовна розробка макету, від 100 шт одного виду — ціна договірна.</p>
+  <div class="sec-head"><h2>Гуртом вигідніше</h2><span class="sticker">До −24% на кожен вид</span></div>
+  <p class="lead">Бери на всіх — кожна штука дешевшає. Тицяй на свій масштаб і дивись, скільки лишиться в кишені.</p>
   <div id="tiers" class="tiers"></div>
+  <div id="calc" class="calc" hidden>
+    <h3>Скільки вас?</h3>
+    <div id="calc-q" class="filters" role="group" aria-label="Кількість шевронів">
+      <button type="button" data-n="1">Собі (1)</button>
+      <button type="button" data-n="10">Відділення (10)</button>
+      <button type="button" data-n="30">Взвод (30)</button>
+      <button type="button" data-n="50">Рота (50)</button>
+      <button type="button" data-n="100">Бригада (100+)</button>
+    </div>
+    <p class="calc-label">Ціна за шт</p>
+    <div id="calc-p" class="filters" role="group" aria-label="Ціна за шт">
+      <button type="button" data-base="89">89 грн</button>
+      <button type="button" data-base="129">129 грн</button>
+      <button type="button" data-base="149">149 грн</button>
+    </div>
+    <p id="calc-out" class="calc-out" aria-live="polite"></p>
+    <a id="calc-custom" class="btn ghost" href="#custom" hidden>Написати про партію</a>
+    <p class="muted calc-note">* Знижка рахується окремо за кожним артикулом. Від 50 шт одного виду макет безкоштовно, від 100 — ціну обговорюємо.</p>
+  </div>
 </section>
 
 <section id="custom" class="wrap">
-  <div class="sec-head"><h2>Створимо шеврон за вашою ідеєю</h2><span class="sticker">Втілимо <span class="nb">будь-яку</span> ідею!</span></div>
+  <div class="sec-head"><h2>Намалюй хоч на серветці</h2><span class="stamp">макет до вишивки</span></div>
+  <p class="lead">Фото, ескіз або два слова про задум — зробимо макет, покажемо вам і лише тоді запустимо голку.</p>
   <ol class="steps">
-    <li><b>Ідея</b>Розкажіть, що потрібно, або додайте ескіз.</li>
-    <li><b>Макет від дизайнера</b>Ми готуємо макет за вашим описом.</li>
-    <li><b>Узгодження</b>Ви затверджуєте макет або вносите правки.</li>
-    <li><b>Виготовлення</b>Вишиваємо й відправляємо до 7 днів.</li>
+    <li><b>Ідея</b>Кидайте, що є: малюнок, фото, опис.</li>
+    <li><b>Макет</b>Дизайнер перетворює це на шеврон.</li>
+    <li><b>Добро</b>Правите, поки не скажете «оце воно».</li>
+    <li><b>Голка</b>Вишиваємо й відправляємо.</li>
   </ol>
-  <p class="lead">Для індивідуального замовлення діє та сама логіка: від 50 шт одного виду — безкоштовна розробка макету, від 100 шт одного виду — ціна договірна. Знижки рахуються окремо для кожного виду шеврона.</p>
   <form id="custom-form" class="form patch-soft" novalidate>
     <label>Ім'я<input name="name" required autocomplete="name"></label>
     <label>Телефон<input name="phone" type="tel" required autocomplete="tel" placeholder="+380…" pattern="[+0-9\s\(\)\-]{10,}"></label>
     <label class="full">Опис ідеї<textarea name="idea" rows="4" required></textarea></label>
     <label class="full">Ескіз або фото<input name="file" type="file" accept="image/*,.pdf"></label>
-    <button class="btn" type="submit">Надіслати заявку</button>
+    <button class="btn" type="submit">Надіслати ідею</button>
     <a class="btn ghost" href="https://t.me/+uJKhXNMizmQwNGRi" target="_blank" rel="noopener">Або напишіть нам у Telegram</a>
     <a class="btn ghost" href="https://www.instagram.com/chevronukrainianstore2" target="_blank" rel="noopener">Або напишіть нам в Instagram</a>
+    <p class="hint full">Свій дизайн — зазвичай до 7 днів, якщо черга невелика.</p>
     <p class="msg full" role="status"></p>
   </form>
 </section>
@@ -96,12 +143,12 @@
 <section id="faq" class="wrap">
   <h2>Часті запитання</h2>
   <div class="faq">
-    <details><summary>Яке кріплення на шевронах?</summary><p>Усі шеврони виготовляємо на липучці — їх легко кріпити й знімати.</p></details>
-    <details><summary>Яке мінімальне замовлення?</summary><p>Від 1 шт. Ціна за штуку знижується зі збільшенням кількості одного виду шеврона.</p></details>
-    <details><summary>Які терміни виготовлення?</summary><p>Готові моделі — 1–3 дні, унікальні за вашим дизайном — до 7 днів.</p></details>
+    <details><summary>Яке кріплення на шевронах?</summary><p>Липучка, тільки гачок (жорстка сторона). М'якої частини в комплекті немає.</p></details>
+    <details><summary>Яке мінімальне замовлення?</summary><p>Від 1 шт. Ціна від 89 грн за шт. і знижується зі збільшенням кількості одного виду шеврона.</p></details>
+    <details><summary>Які терміни виготовлення?</summary><p>Готові моделі — орієнтовно 1–3 дні, унікальні за вашим дизайном — до 7 днів (за умови не надто великого завантаження).</p></details>
     <details><summary>Чи робите макет за моєю ідеєю?</summary><p>Так. Дизайнер підготує макет, і ми виготовимо шеврон лише після вашого узгодження.</p></details>
-    <details><summary>Чи беретесь за великі партії?</summary><p>Так, наша потужність — до 120 шт на день. Від 50 шт одного виду — безкоштовна розробка макету, від 100 шт одного виду — ціна договірна.</p></details>
-    <details><summary>Як рахується оптова ціна?</summary><p>Знижка рахується окремо для кожного виду шеврона, за його кількістю в кошику, а не за загальною кількістю. Актуальна сітка — у блоці «Оптові ціни».</p></details>
+    <details><summary>Чи беретесь за великі партії?</summary><p>Так. Орієнтовна потужність — близько 50 шт на день для базових і легких моделей; терміни для великих партій узгоджуємо окремо. Від 50 шт одного виду — безкоштовна розробка макету, від 100 шт одного виду — ціна договірна.</p></details>
+    <details><summary>Як рахується оптова ціна?</summary><p>Знижка рахується окремо для кожного виду шеврона, за його кількістю в кошику, а не за загальною кількістю. Актуальна сітка — у блоці «Гуртом вигідніше».</p></details>
   </div>
 </section>
 </main>
@@ -116,10 +163,29 @@
   </div>
 </footer>
 
+<dialog id="pdlg" aria-labelledby="pdlg-title">
+  <div class="dlg-head"><h2 id="pdlg-title"></h2><button id="pdlg-close" class="icon-btn" type="button" aria-label="Закрити картку">✕</button></div>
+  <div class="pm">
+    <button id="pimg-btn" class="pimg" type="button" data-act="zoom" aria-label="Відкрити фото на весь екран"><img id="pimg" alt=""></button>
+    <div class="pinfo">
+      <span id="pdlg-sku" class="sku"></span>
+      <p id="pdlg-price" class="pprice"></p>
+      <p id="pdlg-desc" class="pdesc"></p>
+      <div id="pdlg-buy"></div>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="cart" aria-labelledby="cart-title">
   <div class="dlg-head"><h2 id="cart-title" tabindex="-1">Кошик</h2><button id="cart-close" class="icon-btn" type="button" aria-label="Закрити кошик">✕</button></div>
   <div id="cart-items"></div>
   <p id="cart-sum" class="sum"></p>
+  <div id="squad" class="squad" hidden>
+    <h3>Збір на взвод</h3>
+    <button id="share" class="btn ghost" type="button">Поділитися збором</button>
+    <p id="share-msg" class="msg" role="status"></p>
+    <textarea id="share-text" rows="6" readonly hidden></textarea>
+  </div>
   <form id="order-form" class="form" novalidate>
     <label class="full">ПІБ<input name="fullname" required autocomplete="name"></label>
     <label>Телефон<input name="phone" type="tel" required autocomplete="tel" placeholder="+380…" pattern="[+0-9\s\(\)\-]{10,}"></label>
@@ -127,9 +193,16 @@
     <label>Місто<input name="city" required autocomplete="address-level2"></label>
     <label>№ відділення<input name="branch" required inputmode="numeric"></label>
     <button class="btn full" type="submit">Оформити замовлення</button>
-    <p class="msg full" role="status"></p>
   </form>
 </dialog>
+
+<dialog id="lb" class="lb" aria-label="Фото шеврона">
+  <button id="lb-close" class="icon-btn" type="button" aria-label="Закрити фото">✕</button>
+  <div id="lb-view" class="lb-view"><img id="lb-img" alt="" draggable="false"></div>
+  <p class="lb-cap"><b id="lb-name"></b><span id="lb-sku" class="sku"></span></p>
+</dialog>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
 <script type="application/json" id="pricing">{{ pricing|tojson }}</script>
 </body>
 </html>

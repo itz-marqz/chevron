@@ -69,3 +69,20 @@ def test_pinned_shared_source_always_uses_pdf(tmp_path, monkeypatch):
 
     assert len(convert.PINNED_PDF_SOURCES) == 13
     assert convert.photo_for(product, {}, {name: tmp_path / name}, []) == (b"webp", "pdf")
+
+
+def test_every_product_has_thumb_with_max_side_500():
+    from PIL import Image
+
+    for p in load_products():
+        thumb = IMG_DIR / "thumbs" / p["image"].split("/")[-1]
+        assert thumb.is_file(), f"{p['id']}: немає мініатюри {thumb.name}"
+        with Image.open(thumb) as im:
+            assert im.format == "WEBP" and max(im.size) <= 500, p["id"]
+
+
+def test_no_stale_price_or_shipping_text_in_storefront():
+    for path in (BASE / "templates" / "index.html", MAIN_JS):
+        text = path.read_text(encoding="utf-8")
+        for stale in ("120 шт", "2000 грн", "ДОСТАВКА ВІД"):
+            assert stale not in text, f"{path.name}: знайдено «{stale}»"
